@@ -1,0 +1,466 @@
+"use client"
+import { useEffect, useState, useCallback, useRef } from "react"
+import {
+  Menu,
+  X,
+  ArrowRight,
+  LogOut,
+  LayoutDashboard,
+  CalendarDays,
+  ClipboardList,
+  Trophy,
+  FileDown,
+  Settings,
+} from "lucide-react"
+import monogram from "@/images/luckyslot-monogram.svg"
+import { chat, countryNames, type Setup, type View } from "@/lib/model"
+import { App, Password, useApp, type Context, type Payload } from "./shared"
+import { Booking, Receipts, Winners } from "./Member"
+import Admin from "./Admin"
+import { ActionDialog, type DialogOptions } from "./ActionDialog"
+
+async function request(route: string, body: Payload = {}) {
+  const form = body instanceof FormData
+  const response = await fetch("/api/" + route, {
+    method: "POST",
+    headers: {
+      "x-luckyslot": "1",
+      ...(!form ? { "content-type": "application/json" } : {}),
+    },
+    body: form ? body : JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  })
+  if (
+    response.status === 401 &&
+    route !== "admin-login" &&
+    route !== "admin-password"
+  )
+    location.replace(route.startsWith("admin-") ? "/admin/login" : "/")
+  if (response.ok && route === "admin-export") {
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(await response.blob())
+    a.download = "luckyslot.csv"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    return {}
+  }
+  const result = await response
+    .json()
+    .catch(() => ({ error: "Service unavailable. Retry shortly." }))
+  if (!response.ok || result.error) throw Error(result.error)
+  return result
+}
+const links = [
+  ["dashboard", "Overview", LayoutDashboard],
+  ["campaigns", "Draws", CalendarDays],
+  ["bookings", "Bookings", ClipboardList],
+  ["results", "Results", Trophy],
+  ["reports", "Reports", FileDown],
+  ["settings", "Settings", Settings],
+] as const
+function Brand({ admin }: { admin: boolean }) {
+  return (
+    <a className="brand" href={admin ? "/admin/dashboard" : "/"}>
+      <img src={monogram.src} width={34} height={34} alt="" />
+      LuckySlot
+    </a>
+  )
+}
+export default function Portal({
+  path,
+  setup,
+}: {
+  path: string
+  setup: Setup
+}) {
+  const admin = path.startsWith("admin/") && path !== "admin/login"
+  const [data, setData] = useState<View>(),
+    [busy, setBusy] = useState(false),
+    [campaign, selectCampaign] = useState(""),
+    [message, notice] = useState(""),
+    [offline, setOffline] = useState(false),
+    [sync, syncState] = useState(false),
+    [now, setNow] = useState(0)
+  const drawer = useRef<HTMLDialogElement>(null)
+  const [dialog, openDialog] = useState<DialogOptions | null>(null)
+  const seq = useRef(0)
+  const refresh = useCallback(async () => {
+    if (!setup.connected) return
+    const n = ++seq.current
+    try {
+      const view = await request(
+        admin ? "admin-view" : path === "my-bookings" ? "own" : "view",
+        campaign ? { campaign } : {},
+      )
+      if (n === seq.current) {
+        setData(view)
+        setOffline(false)
+        setNow(view.serverTime)
+      }
+    } catch {
+      if (n === seq.current) setOffline(true)
+    }
+  }, [admin, campaign, path, setup.connected])
+  useEffect(() => {
+    const update = () => {
+      if (!document.hidden) void refresh()
+    }
+    let later: ReturnType<typeof setTimeout>
+    const queue = () => {
+      clearTimeout(later)
+      later = setTimeout(update, 200)
+    }
+    queue()
+    const timer = setInterval(update, setup.local ? 3000 : 15000)
+    const clock = setInterval(() => setNow((n) => n + 10000), 10000)
+    const disconnected = () => setOffline(true)
+    window.addEventListener("offline", disconnected)
+    window.addEventListener("online", update)
+    window.addEventListener("focus", update)
+    document.addEventListener("visibilitychange", update)
+    let disposed = false,
+      close: undefined | (() => void)
+    if (setup.key && setup.url)
+      void import("@supabase/supabase-js").then(({ createClient }) => {
+        if (disposed) return
+        const client = createClient(setup.url, setup.key, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        })
+        const channel = client.channel("availability")
+        for (const table of ["public_token_state", "campaign_state"])
+          channel.on(
+            "postgres_changes",
+            { event: "*", schema: "public", table },
+            queue,
+          )
+        channel.subscribe((s) => {
+          syncState(s !== "SUBSCRIBED")
+          if (s === "SUBSCRIBED") queue()
+        })
+        close = () => {
+          void client.removeChannel(channel)
+        }
+      })
+    return () => {
+      disposed = true
+      close?.()
+      clearTimeout(later)
+      clearInterval(timer)
+      clearInterval(clock)
+      window.removeEventListener("offline", disconnected)
+      window.removeEventListener("online", update)
+      window.removeEventListener("focus", update)
+      document.removeEventListener("visibilitychange", update)
+    }
+  }, [refresh, setup])
+  const send: Context["send"] = async (route, body, success) => {
+    if (busy) return
+    setBusy(true)
+    notice("")
+    try {
+      const result = await request(route, body)
+      if (success) success(result)
+      else notice("Changes saved.")
+    } catch (e) {
+      notice(e instanceof Error ? e.message : "Unable to save. Retry shortly.")
+    } finally {
+      if (!route.endsWith("logout")) await refresh()
+      setBusy(false)
+    }
+  }
+  const logout = (
+    <button
+      className="plain"
+      onClick={() =>
+        send(admin ? "admin-logout" : "logout", {}, () =>
+          location.assign(admin ? "/admin/login" : "/"),
+        )
+      }
+    >
+      <LogOut />
+      Log out
+    </button>
+  )
+  const group = path.split("/")[1]
+  const nav = admin ? (
+    <>
+      {links.map(([key, label, Icon]) => (
+        <a
+          key={key}
+          href={"/admin/" + key}
+          aria-current={
+            key ===
+              (
+                {
+                  payments: "bookings",
+                  members: "bookings",
+                  draw: "campaigns",
+                  activity: "settings",
+                } as Record<string, string>
+              )[group] || key === group
+              ? "page"
+              : undefined
+          }
+        >
+          <Icon />
+          {label}
+        </a>
+      ))}
+      <hr />
+      <a href="/">Member portal</a>
+      {logout}
+    </>
+  ) : (
+    <>
+      {setup.member && (
+        <>
+          <a href="/booking">Book</a>
+          <a href="/my-bookings">My bookings</a>
+        </>
+      )}
+      <a href="/results">Results</a>
+      {setup.member ? logout : <a href="/admin/login">Admin</a>}
+    </>
+  )
+  return (
+    <div className="frame">
+      <header>
+        <div className="wrap row justify-between">
+          <Brand admin={admin} />
+          {admin ? (
+            <span className="desktop">Organizer portal</span>
+          ) : (
+            <nav className="desktop row">{nav}</nav>
+          )}
+          <button
+            className="mobile plain"
+            aria-label="Open menu"
+            onClick={() => drawer.current?.showModal()}
+          >
+            <Menu />
+          </button>
+        </div>
+      </header>
+      <dialog ref={drawer}>
+        <button
+          className="plain ml-auto"
+          onClick={() => drawer.current?.close()}
+          aria-label="Close menu"
+        >
+          <X />
+        </button>
+        <nav className="side">{nav}</nav>
+      </dialog>
+      {message && (
+        <div className="toast" role="status">
+          {message}
+          <button
+            aria-label="Dismiss"
+            className="plain"
+            onClick={() => notice("")}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+      <div className={"wrap grow " + (admin ? "workspace" : "member")}>
+        {admin && (
+          <aside>
+            <nav className="side">{nav}</nav>
+          </aside>
+        )}
+        <main className={!path || path === "admin/login" ? "entry" : ""}>
+          {!setup.connected ? (
+            <div className="panel center">
+              <h1>Backend unavailable</h1>
+              <p>Bookings are disabled until setup is complete.</p>
+            </div>
+          ) : (
+            <>
+              {(offline || sync) && (
+                <div role="alert" className="warning row">
+                  {offline
+                    ? "Offline or disconnected. Reconnecting…"
+                    : "Reconnecting to live updates. Checking periodically."}
+                  <button className="plain" onClick={refresh}>
+                    Retry
+                  </button>
+                </div>
+              )}
+              {!data ? (
+                !offline && (
+                  <p role="status" className="center">
+                    Loading…
+                  </p>
+                )
+              ) : (
+                <App.Provider
+                  value={{
+                    data,
+                    setup,
+                    path,
+                    busy: busy || offline,
+                    now,
+                    selectCampaign,
+                    notice,
+                    openDialog: (options) => {
+                      notice("")
+                      openDialog(options)
+                    },
+                    send,
+                  }}
+                >
+                  {dialog && (
+                    <ActionDialog
+                      options={dialog}
+                      close={() => openDialog(null)}
+                      busy={busy || offline}
+                      statuses={data.statuses}
+                    />
+                  )}
+                  {admin ? (
+                    <Admin />
+                  ) : path === "booking" ? (
+                    <Booking key={data.campaign?.id} />
+                  ) : path === "my-bookings" ? (
+                    <Receipts />
+                  ) : path === "results" ? (
+                    <Winners />
+                  ) : path === "privacy" || path === "terms" ? (
+                    <Policy />
+                  ) : (
+                    <Login />
+                  )}
+                </App.Provider>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      <footer>
+        <nav className="wrap row">
+          <span className="mr-auto">Pick. Book. Win.</span>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+          {data?.config.owner && (
+            <a href={chat(data.config.owner)} target="_blank" rel="noreferrer">
+              WhatsApp support
+            </a>
+          )}
+        </nav>
+      </footer>
+    </div>
+  )
+}
+function Login() {
+  const { data, send, busy, path } = useApp()
+  const admin = path === "admin/login"
+  return (
+    <form
+      className="panel stack login"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void send(
+          admin ? "admin-login" : "join",
+          Object.fromEntries(new FormData(e.currentTarget)),
+          () => location.assign(admin ? "/admin/dashboard" : "/booking"),
+        )
+      }}
+    >
+      <div>
+        <h1>{admin ? "Admin sign in" : "Member sign in"}</h1>
+        <p>
+          {admin
+            ? "Enter your organizer passcode."
+            : "Use your WhatsApp number to book tokens and receive updates from the organizer."}
+        </p>
+      </div>
+      {admin ? (
+        <Password />
+      ) : (
+        <>
+          <label>
+            Country
+            <select name="country">
+              {data.config.countries.map((k) => (
+                <option value={k} key={k}>
+                  {countryNames[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            WhatsApp number
+            <input
+              name="number"
+              type="tel"
+              required
+              maxLength={24}
+              autoComplete="tel-national"
+              inputMode="tel"
+              placeholder="Enter mobile number"
+            />
+          </label>
+        </>
+      )}
+      <button disabled={busy}>
+        {busy ? "Please wait…" : admin ? "Sign in" : "Continue"}
+        <ArrowRight />
+      </button>
+      {admin && (
+        <div className="text-center muted">
+          <a href="/">Return to member sign in</a>
+        </div>
+      )}
+    </form>
+  )
+}
+function Policy() {
+  const { path, setup } = useApp()
+  return (
+    <article className="panel stack policy">
+      {path === "privacy" ? (
+        <>
+          <h1>Privacy notice</h1>
+          <p>
+            Your number is self-reported. The organizer uses it and your name to
+            manage reservations and contact you. A session cookie identifies
+            this browser for seven days. Signing out ends access. Re-entering a
+            number does not recover bookings.
+          </p>
+          <p>
+            Only token status, campaign details and results are public. We show
+            your name in results only if you agree. Opening WhatsApp shares the
+            prepared text with WhatsApp. You choose whether to send it.
+          </p>
+          <p>
+            {setup.local
+              ? "Records on this device are temporary and are cleared when the local server stops."
+              : "The organizer keeps bookings and audit history until removed under their retention policy."}{" "}
+            Contact the organizer via support to request access, correction or
+            removal.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>Terms of entry</h1>
+          <p>
+            {setup.mode === "FREE"
+              ? "Entry is free. Check the organizer’s eligibility rules and dates before participating."
+              : "The organizer reviews reservations manually. Booking a token or opening WhatsApp does not confirm payment."}
+          </p>
+          <p>
+            Selection alone does not reserve a number. Reservations may expire
+            or be cancelled. Only confirmed tokens participate, each with the
+            same chance. The stored result is final.
+          </p>
+        </>
+      )}
+      <a href="/">Back to LuckySlot</a>
+    </article>
+  )
+}

@@ -1,0 +1,43 @@
+{
+  "name": "luckyslot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint app lib components scripts tests",
+    "typecheck": "tsc --noEmit",
+    "check:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/bootstrap.ts --check",
+    "setup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/bootstrap.ts",
+    "bootstrap": "npm run setup --",
+    "test": "tsx --test tests/unit.test.ts && tsx scripts/local.ts test",
+    "test:browser": "tsx scripts/local.ts browser"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@supabase/supabase-js": "^2.121.0",
+    "libphonenumber-js": "^1.13.19",
+    "lucide-react": "^1.95.0",
+    "next": "^16.5.3",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "embedded-postgres": "^17.6.0-beta.15",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "playwright": "^1.61.1",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

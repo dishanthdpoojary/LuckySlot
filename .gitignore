@@ -1,0 +1,11 @@
+node_modules
+.next
+.env*
+!.env.example
+*.tsbuildinfo
+.local
+test-output
+coverage
+.vercel
+*.log
+LuckySlot-deploy.zip
