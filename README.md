@@ -26,7 +26,7 @@ Use Node 22.14 or later in the 22.x line with npm. The app uses your configured 
 
 ## Configure hosted Supabase
 
-Set `LUCKY_PAYMENT_PHONE` as a server-only variable in `.env.local` and separately in your deployment environment. This optional private reference appears on demand in **Settings → Private payment number**. It must differ from the public WhatsApp number. The app does not collect or verify payments. This private number alone does not let members contact the organizer. An independent public WhatsApp number is required before opening a campaign.
+Set `LUCKY_PAYMENT_PHONE` as a server-only variable in `.env.local` and separately in your deployment environment. This optional private reference appears on demand in **Settings → Private payment number**. It may match the public WhatsApp number if you want to use a single number for both. The app does not collect or verify payments. This private number alone does not let members contact the organizer. A public WhatsApp number is required in **Settings** before opening a campaign.
 
 Use a new project per environment and per mode. Avoid changing modes on a populated project. The single active campaign constraint applies across modes. Keep preview deployments off the production database.
 

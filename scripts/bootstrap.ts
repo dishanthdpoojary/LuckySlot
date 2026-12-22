@@ -11,7 +11,6 @@ import {
   key,
   local,
   mode,
-  paymentPhone,
   Problem,
   requireThat,
   url,
@@ -169,9 +168,9 @@ async function main() {
       !state.other_active,
       "There is a current campaign in another mode. Review that campaign before switching.",
     )
-    if (!state.owner || state.owner === paymentPhone())
+    if (!state.owner)
       console.log(
-        "Before publishing, set a separate public WhatsApp number in Admin → Settings.",
+        "Before publishing, set the public WhatsApp number in Admin → Settings.",
       )
     if (check) {
       console.log(

@@ -9,7 +9,6 @@ export async function read(
 ) {
   const config = await readSettings(tx)
   const privateNumber = paymentPhone()
-  if (privateNumber && config.owner === privateNumber) config.owner = ""
   const [active] =
     await tx`select id from lucky.campaigns where mode=${mode} and state not in ('DRAFT','ARCHIVED')`
   const id = admin && selected ? selected : active?.id

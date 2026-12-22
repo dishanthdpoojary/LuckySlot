@@ -104,9 +104,7 @@ export async function run(origin: string, pass: string) {
     await click(admin, "Hide number")
     await admin.locator("[name=owner]").fill(privateContact)
     await click(admin, "Save settings")
-    await admin
-      .getByText("Use a separate number for public WhatsApp support.")
-      .waitFor()
+    await admin.getByText("Changes saved.").waitFor()
     await admin.locator("[name=owner]").fill("+919876543210")
     await click(admin, "Save settings")
     await admin.getByText("Changes saved.").waitFor()

@@ -132,11 +132,6 @@ export async function api(req: NextRequest, action: string) {
         await tx`update lucky.member_sessions set revoked_at=now() where hash=${digest(token)}`
     } else if (action === "admin-settings") {
       const config = settingsSchema.parse(body)
-      requireThat(
-        config.owner !== paymentPhone(),
-        "Use a separate number for public WhatsApp support.",
-        400,
-      )
       const changed =
         await tx`update lucky.settings set ${tx({ ...config, version: config.version + 1 })} where version=${config.version} returning version`
       requireThat(changed.length, "Settings changed. Refresh before saving.")
