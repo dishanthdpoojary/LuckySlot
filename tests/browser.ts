@@ -81,6 +81,15 @@ export async function run(origin: string, pass: string) {
     assert.ok(!publicView.includes(privateContact))
     assert.equal(await guest.locator("form a").count(), 0)
     assert.equal(await guest.locator('footer a[href="/privacy"]').count(), 1)
+    await guest.setViewportSize({ width: 390, height: 844 })
+    await guest.getByRole("button", { name: "Open menu" }).click()
+    await guest.getByRole("dialog", { name: "Navigation menu" }).waitFor()
+    await guest.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished)),
+    )
+    await guest.screenshot({ path: "test-output/drawer-member-390.png" })
+    await guest.getByRole("button", { name: "Close menu" }).click()
+    await guest.getByRole("dialog", { name: "Navigation menu" }).waitFor({ state: "hidden" })
     await shot(guest, "entry")
     for (const route of ["/terms", "/privacy"]) {
       await visit(guest, route)
@@ -155,6 +164,18 @@ export async function run(origin: string, pass: string) {
       "https://wa.me/919876543210",
     )
     await shot(admin, "admin")
+    await admin.setViewportSize({ width: 390, height: 844 })
+    await admin.getByRole("button", { name: "More", exact: true }).click()
+    await admin.getByRole("dialog", { name: "Organizer menu" }).waitFor()
+    await admin.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished)),
+    )
+    await admin.screenshot({ path: "test-output/drawer-admin-390.png" })
+    await admin.setViewportSize({ width: 320, height: 844 })
+    await admin.screenshot({ path: "test-output/drawer-admin-320.png" })
+    await admin.getByRole("button", { name: "Close menu" }).click()
+    await admin.getByRole("dialog", { name: "Organizer menu" }).waitFor({ state: "hidden" })
+    await admin.setViewportSize({ width: 1440, height: 960 })
     const modal = admin.getByRole("dialog")
     const choose = (name: string) =>
       modal.getByRole("button", { name, exact: true }).click()

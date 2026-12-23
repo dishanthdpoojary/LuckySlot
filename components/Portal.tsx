@@ -4,6 +4,8 @@ import {
   Menu,
   X,
   ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
   LogOut,
   LayoutDashboard,
   CalendarDays,
@@ -11,6 +13,11 @@ import {
   Trophy,
   FileDown,
   Settings,
+  Grid3x3,
+  ReceiptText,
+  ShieldCheck,
+  MessageCircle,
+  MoreHorizontal,
 } from "lucide-react"
 import monogram from "@/images/luckyslot-monogram.svg"
 import { chat, countryNames, type Setup, type View } from "@/lib/model"
@@ -58,10 +65,21 @@ const links = [
   ["reports", "Reports", FileDown],
   ["settings", "Settings", Settings],
 ] as const
-function Brand({ admin }: { admin: boolean }) {
+const adminTabs = [
+  ["dashboard", "Overview", LayoutDashboard],
+  ["campaigns", "Draws", CalendarDays],
+  ["bookings", "Bookings", ClipboardList],
+  ["results", "Results", Trophy],
+] as const
+function Brand({ admin, compact = false }: { admin: boolean; compact?: boolean }) {
   return (
     <a className="brand" href={admin ? "/admin/dashboard" : "/"}>
-      <img src={monogram.src} width={34} height={34} alt="" />
+      <img
+        src={monogram.src}
+        width={compact ? 28 : 34}
+        height={compact ? 28 : 34}
+        alt=""
+      />
       LuckySlot
     </a>
   )
@@ -186,25 +204,61 @@ export default function Portal({
     </button>
   )
   const group = path.split("/")[1]
+  const activeAdmin =
+    (
+      {
+        payments: "bookings",
+        members: "bookings",
+        draw: "campaigns",
+        activity: "settings",
+      } as Record<string, string>
+    )[group] || group
+  const closeDrawer = () => drawer.current?.close()
+  const memberItems = [
+    ...(setup.member
+      ? [
+          {
+            href: "/booking",
+            label: "Book",
+            hint: "Pick available numbers",
+            Icon: Grid3x3,
+            active: path === "booking",
+          },
+          {
+            href: "/my-bookings",
+            label: "My bookings",
+            hint: "Receipts and status",
+            Icon: ReceiptText,
+            active: path === "my-bookings",
+          },
+        ]
+      : []),
+    {
+      href: "/results",
+      label: "Results",
+      hint: "Published draw winners",
+      Icon: Trophy,
+      active: path === "results",
+    },
+    ...(!setup.member
+      ? [
+          {
+            href: "/admin/login",
+            label: "Admin",
+            hint: "Organizer sign in",
+            Icon: ShieldCheck,
+            active: false,
+          },
+        ]
+      : []),
+  ]
   const nav = admin ? (
     <>
       {links.map(([key, label, Icon]) => (
         <a
           key={key}
           href={"/admin/" + key}
-          aria-current={
-            key ===
-              (
-                {
-                  payments: "bookings",
-                  members: "bookings",
-                  draw: "campaigns",
-                  activity: "settings",
-                } as Record<string, string>
-              )[group] || key === group
-              ? "page"
-              : undefined
-          }
+          aria-current={key === activeAdmin ? "page" : undefined}
         >
           <Icon />
           {label}
@@ -216,18 +270,104 @@ export default function Portal({
     </>
   ) : (
     <>
-      {setup.member && (
-        <>
-          <a href="/booking">Book</a>
-          <a href="/my-bookings">My bookings</a>
-        </>
-      )}
-      <a href="/results">Results</a>
-      {setup.member ? logout : <a href="/admin/login">Admin</a>}
+      {memberItems.map(({ href, label, active }) => (
+        <a
+          key={href}
+          href={href}
+          aria-current={active ? "page" : undefined}
+        >
+          {label}
+        </a>
+      ))}
+      {setup.member && logout}
     </>
   )
+  const drawerNav = admin ? (
+    <div className="drawer-list" onClick={(e) => {
+      if ((e.target as Element).closest("a")) closeDrawer()
+    }}>
+      {data?.campaign && (
+        <div className="drawer-campaign">
+          <small>Current campaign</small>
+          <div className="row justify-between">
+            <strong>{data.campaign.name}</strong>
+            <span className="state">
+              {data.campaign.state.charAt(0) +
+                data.campaign.state.slice(1).toLowerCase()}
+            </span>
+          </div>
+        </div>
+      )}
+      {links.map(([key, label, Icon]) => {
+        const active = key === activeAdmin
+        return (
+          <a
+            key={key}
+            href={"/admin/" + key}
+            className="drawer-item"
+            aria-current={active ? "page" : undefined}
+          >
+            <span className="drawer-icon">
+              <Icon />
+            </span>
+            <span className="drawer-text">{label}</span>
+            {!active && <ChevronRight className="drawer-arrow" aria-hidden="true" />}
+          </a>
+        )
+      })}
+    </div>
+  ) : (
+    <div className="drawer-list" onClick={(e) => {
+      if ((e.target as Element).closest("a")) closeDrawer()
+    }}>
+      {memberItems.map(({ href, label, hint, Icon, active }) => (
+        <a
+          key={href}
+          href={href}
+          className="drawer-item"
+          aria-current={active ? "page" : undefined}
+        >
+          <span className="drawer-icon">
+            <Icon />
+          </span>
+          <span className="drawer-text">
+            <span>{label}</span>
+            <small>{hint}</small>
+          </span>
+          {!active && <ChevronRight className="drawer-arrow" aria-hidden="true" />}
+        </a>
+      ))}
+    </div>
+  )
+  const drawerFooter = (admin || setup.member) ? (
+    <div
+      className="drawer-footer"
+      onClick={(e) => {
+        if ((e.target as Element).closest("a")) closeDrawer()
+      }}
+    >
+      {admin && (
+        <a href="/" className="drawer-sublink">
+          <span>Member portal</span>
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+      )}
+      <button
+        className="secondary drawer-logout"
+        onClick={() => {
+          closeDrawer()
+          void send(admin ? "admin-logout" : "logout", {}, () =>
+            location.assign(admin ? "/admin/login" : "/"),
+          )
+        }}
+      >
+        <LogOut />
+        Log out
+      </button>
+    </div>
+  ) : null
   return (
-    <div className="frame">
+    <div className={"frame" + (admin ? " has-dock" : "")}>
       <header>
         <div className="wrap row justify-between">
           <Brand admin={admin} />
@@ -237,7 +377,7 @@ export default function Portal({
             <nav className="desktop row">{nav}</nav>
           )}
           <button
-            className="mobile plain"
+            className="mobile plain menu-trigger"
             aria-label="Open menu"
             onClick={() => drawer.current?.showModal()}
           >
@@ -245,15 +385,34 @@ export default function Portal({
           </button>
         </div>
       </header>
-      <dialog ref={drawer}>
-        <button
-          className="plain ml-auto"
-          onClick={() => drawer.current?.close()}
-          aria-label="Close menu"
-        >
-          <X />
-        </button>
-        <nav className="side">{nav}</nav>
+      <dialog
+        ref={drawer}
+        className="nav-drawer"
+        aria-label={admin ? "Organizer menu" : "Navigation menu"}
+        onClick={(e) => {
+          if (e.target === drawer.current) closeDrawer()
+        }}
+      >
+        <div className="drawer-shell">
+          <div className="drawer-head">
+            <div>
+              <Brand admin={admin} compact />
+              <small className="drawer-role">
+                {admin ? "Organizer portal" : "Member portal"}
+              </small>
+            </div>
+            <button
+              type="button"
+              className="secondary drawer-close"
+              onClick={closeDrawer}
+              aria-label="Close menu"
+            >
+              <X />
+            </button>
+          </div>
+          <nav className="drawer-body">{drawerNav}</nav>
+          {drawerFooter}
+        </div>
       </dialog>
       {message && (
         <div className="toast" role="status">
@@ -341,18 +500,65 @@ export default function Portal({
           )}
         </main>
       </div>
-      <footer>
-        <nav className="wrap row">
-          <span className="mr-auto">Pick. Book. Win.</span>
-          <a href="/terms">Terms</a>
-          <a href="/privacy">Privacy</a>
-          {data?.config.owner && (
-            <a href={chat(data.config.owner)} target="_blank" rel="noreferrer">
-              WhatsApp support
+      {!admin && (
+        <footer className="site-footer">
+          <div className="wrap footer-inner">
+            <span className="footer-tagline">Pick. Book. Win.</span>
+            <nav className="footer-links" aria-label="Footer">
+              <a href="/terms">Terms</a>
+              <span className="footer-dot" aria-hidden="true">
+                ·
+              </span>
+              <a href="/privacy">Privacy</a>
+              {data?.config.owner && (
+                <>
+                  <span className="footer-dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <a
+                    href={chat(data.config.owner)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="footer-wa"
+                  >
+                    <MessageCircle aria-hidden="true" />
+                    WhatsApp support
+                  </a>
+                </>
+              )}
+            </nav>
+          </div>
+        </footer>
+      )}
+      {admin && (
+        <nav className="admin-dock" aria-label="Quick navigation">
+          {adminTabs.map(([key, label, Icon]) => (
+            <a
+              key={key}
+              href={"/admin/" + key}
+              className="dock-item"
+              aria-current={key === activeAdmin ? "page" : undefined}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
             </a>
-          )}
+          ))}
+          <button
+            type="button"
+            className="dock-item"
+            aria-haspopup="dialog"
+            aria-current={
+              !adminTabs.some(([key]) => key === activeAdmin)
+                ? "true"
+                : undefined
+            }
+            onClick={() => drawer.current?.showModal()}
+          >
+            <MoreHorizontal aria-hidden="true" />
+            <span>More</span>
+          </button>
         </nav>
-      </footer>
+      )}
     </div>
   )
 }
