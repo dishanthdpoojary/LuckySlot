@@ -416,10 +416,8 @@ hr {
   border-color: var(--navy);
   color: var(--navy);
 }
-nav a[aria-current]:not(.drawer-item):not(.dock-item) {
-  color: var(--navy);
-}
 header nav a[aria-current] {
+  color: var(--navy);
   border-bottom: 2px solid var(--navy);
 }
 .menu-trigger {
