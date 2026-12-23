@@ -46,10 +46,12 @@ export async function upload(tx: Tx, file: File) {
     )
   return key
 }
-export async function download(tx: Tx, key: string) {
-  if (local)
+export async function download(tx: Tx | undefined, key: string) {
+  if (local) {
+    if (!tx) return
     return (await tx`select data from lucky.demo_images where key=${key}`)[0]
       ?.data as Uint8Array | undefined
+  }
   const { data } = await storage().download(key)
   if (data) return new Uint8Array(await data.arrayBuffer())
 }

@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useRef, useEffect, useLayoutEffect } from "react"
 import { Ban, Check, Clock3, Search, ArrowRight } from "lucide-react"
@@ -86,7 +87,7 @@ export function Booking() {
       <div className="panel center">
         <h1>No active draw</h1>
         <p>Check back when the organizer opens bookings.</p>
-        <a href="/results">Previous winners</a>
+        <Link href="/results">Previous winners</Link>
       </div>
     )
   if (c.state === "DRAWN") return <Winners />
@@ -309,7 +310,7 @@ export function Receipts() {
     <div className="stack narrow">
       <div className="row justify-between">
         <h1>My bookings</h1>
-        <a href="/booking">Back to tokens</a>
+        <Link href="/booking">Back to tokens</Link>
       </div>
       {groups.size === 0 ? (
         <p className="panel">No bookings in this session.</p>
@@ -427,7 +428,12 @@ export function Winners() {
 export function Winner({ r }: { r: Result }) {
   return (
     <article className="panel winner">
-      <img src={"/image/" + r.image_key} alt={r.name} />
+      <img
+        src={"/image/" + r.image_key}
+        alt={r.name}
+        decoding="async"
+        fetchPriority="high"
+      />
       <div>
         <h2>{r.name}</h2>
         <p>{date(r.created_at)}</p>

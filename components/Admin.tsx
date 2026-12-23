@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { useState } from "react"
 import { Plus, Upload } from "lucide-react"
 import { labels, countryNames, type Campaign } from "@/lib/model"
@@ -14,7 +15,7 @@ import {
 import { Winner, Winners } from "./Member"
 import Records from "./Records"
 
-export default function Admin() {
+export default function Admin({ createNew = false }: { createNew?: boolean }) {
   const { path, data } = useApp()
   const key = path.split("/")[1]
   const sections = [
@@ -28,20 +29,20 @@ export default function Admin() {
       {links && (
         <nav className="tabs">
           {Object.entries(links).map(([k, label]) => (
-            <a
+            <Link
               aria-current={k === key ? "page" : undefined}
               key={k}
               href={"/admin/" + k}
             >
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
       )}
       {key === "dashboard" ? (
         <Overview />
       ) : key === "campaigns" ? (
-        <Campaigns />
+        <Campaigns key={createNew ? "new" : "list"} createNew={createNew} />
       ) : key === "draw" ? (
         <Draw />
       ) : key === "settings" ? (
@@ -113,9 +114,9 @@ function Controls({ c }: { c: Campaign }) {
         </button>
       ))}
       {c.state === "CLOSED" && (
-        <a className="button" href="/admin/draw">
+        <Link className="button" href="/admin/draw">
           Automatic draw
-        </a>
+        </Link>
       )}
     </div>
   )
@@ -129,10 +130,10 @@ function Overview() {
     <>
       <div className="row justify-between">
         <h1>Overview</h1>
-        <a href="/admin/campaigns?new=1" className="button">
+        <Link href="/admin/campaigns?new=1" className="button">
           <Plus />
           Create item
-        </a>
+        </Link>
       </div>
       {c ? (
         <>
@@ -148,8 +149,8 @@ function Overview() {
             <Controls c={c} />
           </section>
           <div className="row">
-            <a href="/admin/payments">Review pending bookings</a>
-            <a href="/admin/draw">Automatic draw</a>
+            <Link href="/admin/payments">Review pending bookings</Link>
+            <Link href="/admin/draw">Automatic draw</Link>
           </div>
           <h2>Recent bookings</h2>
           <div className="panel">
@@ -170,19 +171,15 @@ function Overview() {
         </>
       ) : (
         <p className="panel">
-          No current campaign. <a href="/admin/campaigns">Manage draws</a>
+          No current campaign. <Link href="/admin/campaigns">Manage draws</Link>
         </p>
       )}
     </>
   )
 }
-function Campaigns() {
+function Campaigns({ createNew }: { createNew: boolean }) {
   const { data } = useApp()
-  const [edit, set] = useState<Campaign | "new" | null>(() =>
-    typeof window !== "undefined" && location.search === "?new=1"
-      ? "new"
-      : null,
-  )
+  const [edit, set] = useState<Campaign | "new" | null>(createNew ? "new" : null)
   if (edit)
     return (
       <CampaignForm
@@ -419,7 +416,7 @@ function Draw() {
           {!ready ? (
             <p>
               Close bookings, confirm at least one token and{" "}
-              <a href="/admin/payments">resolve all pending reservations</a>.
+              <Link href="/admin/payments">resolve all pending reservations</Link>.
             </p>
           ) : (
             <p>

@@ -1,4 +1,5 @@
 "use client"
+import Link from "next/link"
 import { useEffect, useState, useCallback, useRef } from "react"
 import {
   Menu,
@@ -73,7 +74,7 @@ const adminTabs = [
 ] as const
 function Brand({ admin, compact = false }: { admin: boolean; compact?: boolean }) {
   return (
-    <a className="brand" href={admin ? "/admin/dashboard" : "/"}>
+    <Link className="brand" href={admin ? "/admin/dashboard" : "/"}>
       <img
         src={monogram.src}
         width={compact ? 28 : 34}
@@ -81,27 +82,43 @@ function Brand({ admin, compact = false }: { admin: boolean; compact?: boolean }
         alt=""
       />
       LuckySlot
-    </a>
+    </Link>
   )
 }
 export default function Portal({
   path,
   setup,
+  initialData,
+  createNew = false,
 }: {
   path: string
   setup: Setup
+  initialData?: View
+  createNew?: boolean
 }) {
   const admin = path.startsWith("admin/") && path !== "admin/login"
-  const [data, setData] = useState<View>(),
+  const live = admin || ["booking", "my-bookings", "results"].includes(path)
+  const [data, setData] = useState<View | undefined>(initialData),
+    [prevPath, setPrevPath] = useState(path),
     [busy, setBusy] = useState(false),
     [campaign, selectCampaign] = useState(""),
     [message, notice] = useState(""),
     [offline, setOffline] = useState(false),
     [sync, syncState] = useState(false),
-    [now, setNow] = useState(0)
+    [now, setNow] = useState(initialData?.serverTime ?? 0)
+  if (prevPath !== path) {
+    setPrevPath(path)
+    if (initialData) {
+      setData(initialData)
+      setNow(initialData.serverTime)
+      setOffline(false)
+      selectCampaign("")
+    }
+  }
   const drawer = useRef<HTMLDialogElement>(null)
   const [dialog, openDialog] = useState<DialogOptions | null>(null)
   const seq = useRef(0)
+  const loadedFromSsr = useRef(Boolean(initialData))
   const refresh = useCallback(async () => {
     if (!setup.connected) return
     const n = ++seq.current
@@ -120,6 +137,9 @@ export default function Portal({
     }
   }, [admin, campaign, path, setup.connected])
   useEffect(() => {
+    loadedFromSsr.current = Boolean(initialData)
+  }, [initialData, path])
+  useEffect(() => {
     const update = () => {
       if (!document.hidden) void refresh()
     }
@@ -128,17 +148,20 @@ export default function Portal({
       clearTimeout(later)
       later = setTimeout(update, 200)
     }
-    queue()
-    const timer = setInterval(update, setup.local ? 3000 : 15000)
-    const clock = setInterval(() => setNow((n) => n + 10000), 10000)
+    if (!loadedFromSsr.current || campaign) void refresh()
+    const timer = live
+      ? setInterval(update, setup.local ? 3000 : 15000)
+      : undefined
+    const clock = live ? setInterval(() => setNow((n) => n + 10000), 10000) : undefined
     const disconnected = () => setOffline(true)
     window.addEventListener("offline", disconnected)
     window.addEventListener("online", update)
     window.addEventListener("focus", update)
     document.addEventListener("visibilitychange", update)
     let disposed = false,
+      subscribedOnce = false,
       close: undefined | (() => void)
-    if (setup.key && setup.url)
+    if (live && setup.key && setup.url)
       void import("@supabase/supabase-js").then(({ createClient }) => {
         if (disposed) return
         const client = createClient(setup.url, setup.key, {
@@ -157,7 +180,10 @@ export default function Portal({
           )
         channel.subscribe((s) => {
           syncState(s !== "SUBSCRIBED")
-          if (s === "SUBSCRIBED") queue()
+          if (s === "SUBSCRIBED") {
+            if (subscribedOnce || !loadedFromSsr.current) queue()
+            subscribedOnce = true
+          }
         })
         close = () => {
           void client.removeChannel(channel)
@@ -167,14 +193,14 @@ export default function Portal({
       disposed = true
       close?.()
       clearTimeout(later)
-      clearInterval(timer)
-      clearInterval(clock)
+      if (timer) clearInterval(timer)
+      if (clock) clearInterval(clock)
       window.removeEventListener("offline", disconnected)
       window.removeEventListener("online", update)
       window.removeEventListener("focus", update)
       document.removeEventListener("visibilitychange", update)
     }
-  }, [refresh, setup])
+  }, [refresh, setup, live, campaign])
   const send: Context["send"] = async (route, body, success) => {
     if (busy) return
     setBusy(true)
@@ -255,29 +281,29 @@ export default function Portal({
   const nav = admin ? (
     <>
       {links.map(([key, label, Icon]) => (
-        <a
+        <Link
           key={key}
           href={"/admin/" + key}
           aria-current={key === activeAdmin ? "page" : undefined}
         >
           <Icon />
           {label}
-        </a>
+        </Link>
       ))}
       <hr />
-      <a href="/">Member portal</a>
+      <Link href="/">Member portal</Link>
       {logout}
     </>
   ) : (
     <>
       {memberItems.map(({ href, label, active }) => (
-        <a
+        <Link
           key={href}
           href={href}
           aria-current={active ? "page" : undefined}
         >
           {label}
-        </a>
+        </Link>
       ))}
       {setup.member && logout}
     </>
@@ -301,7 +327,7 @@ export default function Portal({
       {links.map(([key, label, Icon]) => {
         const active = key === activeAdmin
         return (
-          <a
+          <Link
             key={key}
             href={"/admin/" + key}
             className="drawer-item"
@@ -312,7 +338,7 @@ export default function Portal({
             </span>
             <span className="drawer-text">{label}</span>
             {!active && <ChevronRight className="drawer-arrow" aria-hidden="true" />}
-          </a>
+          </Link>
         )
       })}
     </div>
@@ -321,7 +347,7 @@ export default function Portal({
       if ((e.target as Element).closest("a")) closeDrawer()
     }}>
       {memberItems.map(({ href, label, hint, Icon, active }) => (
-        <a
+        <Link
           key={href}
           href={href}
           className="drawer-item"
@@ -335,7 +361,7 @@ export default function Portal({
             <small>{hint}</small>
           </span>
           {!active && <ChevronRight className="drawer-arrow" aria-hidden="true" />}
-        </a>
+        </Link>
       ))}
     </div>
   )
@@ -347,10 +373,10 @@ export default function Portal({
       }}
     >
       {admin && (
-        <a href="/" className="drawer-sublink">
+        <Link href="/" className="drawer-sublink">
           <span>Member portal</span>
           <ArrowUpRight aria-hidden="true" />
-        </a>
+        </Link>
       )}
       <button
         className="secondary drawer-logout"
@@ -482,7 +508,7 @@ export default function Portal({
                     />
                   )}
                   {admin ? (
-                    <Admin />
+                    <Admin createNew={createNew} />
                   ) : path === "booking" ? (
                     <Booking key={data.campaign?.id} />
                   ) : path === "my-bookings" ? (
@@ -505,11 +531,11 @@ export default function Portal({
           <div className="wrap footer-inner">
             <span className="footer-tagline">Pick. Book. Win.</span>
             <nav className="footer-links" aria-label="Footer">
-              <a href="/terms">Terms</a>
+              <Link href="/terms">Terms</Link>
               <span className="footer-dot" aria-hidden="true">
                 ·
               </span>
-              <a href="/privacy">Privacy</a>
+              <Link href="/privacy">Privacy</Link>
               {data?.config.owner && (
                 <>
                   <span className="footer-dot" aria-hidden="true">
@@ -533,7 +559,7 @@ export default function Portal({
       {admin && (
         <nav className="admin-dock" aria-label="Quick navigation">
           {adminTabs.map(([key, label, Icon]) => (
-            <a
+            <Link
               key={key}
               href={"/admin/" + key}
               className="dock-item"
@@ -541,7 +567,7 @@ export default function Portal({
             >
               <Icon aria-hidden="true" />
               <span>{label}</span>
-            </a>
+            </Link>
           ))}
           <button
             type="button"
@@ -619,7 +645,7 @@ function Login() {
       </button>
       {admin && (
         <div className="text-center muted">
-          <a href="/">Return to member sign in</a>
+          <Link href="/">Return to member sign in</Link>
         </div>
       )}
     </form>
@@ -666,7 +692,7 @@ function Policy() {
           </p>
         </>
       )}
-      <a href="/">Back to LuckySlot</a>
+      <Link href="/">Back to LuckySlot</Link>
     </article>
   )
 }

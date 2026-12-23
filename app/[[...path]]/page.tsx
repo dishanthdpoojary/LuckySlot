@@ -1,6 +1,8 @@
 import { cookies } from "next/headers"
 import { notFound, redirect } from "next/navigation"
-import { connected, db, key, local, mode, session, url } from "@/lib/server/db"
+import { connected, db, digest, key, local, mode, url } from "@/lib/server/db"
+import { read } from "@/lib/server/read"
+import type { View } from "@/lib/model"
 import Portal from "@/components/Portal"
 const routes = [
   "",
@@ -23,33 +25,73 @@ const routes = [
 ]
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ path?: string[] }>
+  searchParams: Promise<{ new?: string }>
 }) {
   const path = ((await params).path || []).join("/")
+  const createNew = (await searchParams).new === "1"
   if (path === "admin") redirect("/admin/dashboard")
   if (!routes.includes(path)) notFound()
   const jar = await cookies()
+  const adminToken = jar.get("ls_admin")?.value || ""
+  const guestToken = jar.get("ls_guest")?.value || ""
+  const isAdminRoute = path.startsWith("admin/") && path !== "admin/login"
+  const isMemberRoute = ["booking", "my-bookings"].includes(path)
   let available = connected,
     admin = false,
-    member = false
-  if (available && (jar.has("ls_admin") || jar.has("ls_guest")))
+    member = false,
+    initialData: View | undefined
+  if (available) {
     try {
-      ;[admin, member] = await db().begin(async (tx) => [
-        !!(await session(tx, true, jar.get("ls_admin")?.value || "")),
-        !!(await session(tx, false, jar.get("ls_guest")?.value || "")),
-      ])
+      ;[admin, member, initialData] = await db().begin(async (tx) => {
+        let isAdmin = false,
+          memberId: string | undefined
+        if (adminToken || guestToken) {
+          const [sess] = await tx`
+            select
+              ${
+                adminToken
+                  ? tx`(select admin_id from lucky.admin_sessions where hash=${digest(adminToken)} and revoked_at is null and expires_at>now() limit 1)`
+                  : tx`null`
+              } as admin_id,
+              ${
+                guestToken
+                  ? tx`(select id from lucky.member_sessions where hash=${digest(guestToken)} and revoked_at is null and expires_at>now() limit 1)`
+                  : tx`null`
+              } as member_id`
+          isAdmin = Boolean(sess?.admin_id)
+          memberId = sess?.member_id || undefined
+        }
+        const isMember = Boolean(memberId)
+        const willRedirect =
+          (isAdminRoute && !isAdmin) ||
+          (isMemberRoute && !isMember) ||
+          (path === "admin/login" && isAdmin) ||
+          (!path && isMember)
+        const data = willRedirect
+          ? undefined
+          : ((await read(
+              tx,
+              isAdminRoute && isAdmin,
+              path === "my-bookings" ? memberId : undefined,
+            )) as unknown as View)
+        return [isAdmin, isMember, data]
+      })
     } catch {
       available = false
     }
-  if (path.startsWith("admin/") && path !== "admin/login" && !admin)
-    redirect("/admin/login")
-  if (["booking", "my-bookings"].includes(path) && !member) redirect("/")
+  }
+  if (isAdminRoute && !admin) redirect("/admin/login")
+  if (isMemberRoute && !member) redirect("/")
   if (path === "admin/login" && admin) redirect("/admin/dashboard")
   if (!path && member) redirect("/booking")
   return (
     <Portal
       path={path}
+      initialData={initialData}
+      createNew={createNew}
       setup={{
         admin,
         member,

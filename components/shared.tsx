@@ -135,7 +135,12 @@ export function Pager({
 export function Item({ c }: { c: Campaign }) {
   return (
     <div className="item">
-      <img src={"/image/" + c.image_key} alt={c.name} />
+      <img
+        src={"/image/" + c.image_key}
+        alt={c.name}
+        decoding="async"
+        fetchPriority="high"
+      />
       <div>
         <div className="row">
           <h2>{c.name}</h2>

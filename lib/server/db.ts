@@ -84,14 +84,16 @@ export function configurationIssue() {
   return null
 }
 export const connected = !configurationIssue()
-let client: postgres.Sql | undefined
+const globalForDb = globalThis as typeof globalThis & {
+  __luckySql?: postgres.Sql
+}
 export function db() {
   requireThat(connected, "Backend unavailable. Check your configuration.", 503)
-  return (client ??= postgres(env.DATABASE_URL!, {
+  return (globalForDb.__luckySql ??= postgres(env.DATABASE_URL!, {
     max: local ? 10 : 3,
     max_pipeline: 1,
     prepare: false,
-    idle_timeout: 15,
+    idle_timeout: 60,
     connect_timeout: 7,
     ssl: local
       ? false
