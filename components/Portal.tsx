@@ -14,6 +14,7 @@ import {
   Trophy,
   FileDown,
   Settings,
+  MonitorSmartphone,
   Grid3x3,
   ReceiptText,
   ShieldCheck,
@@ -237,6 +238,7 @@ export default function Portal({
         members: "bookings",
         draw: "campaigns",
         activity: "settings",
+        sessions: "settings",
       } as Record<string, string>
     )[group] || group
   const closeDrawer = () => drawer.current?.close()
@@ -325,7 +327,10 @@ export default function Portal({
         </div>
       )}
       {links.map(([key, label, Icon]) => {
-        const active = key === activeAdmin
+        const active =
+          key === "settings"
+            ? group === "settings" || group === "activity"
+            : key === activeAdmin
         return (
           <Link
             key={key}
@@ -341,6 +346,19 @@ export default function Portal({
           </Link>
         )
       })}
+      <Link
+        href="/admin/sessions"
+        className="drawer-item"
+        aria-current={group === "sessions" ? "page" : undefined}
+      >
+        <span className="drawer-icon">
+          <MonitorSmartphone />
+        </span>
+        <span className="drawer-text">Active sessions</span>
+        {group !== "sessions" && (
+          <ChevronRight className="drawer-arrow" aria-hidden="true" />
+        )}
+      </Link>
     </div>
   ) : (
     <div className="drawer-list" onClick={(e) => {

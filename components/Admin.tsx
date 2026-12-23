@@ -26,7 +26,7 @@ export default function Admin({ createNew = false }: { createNew?: boolean }) {
   const sections = [
     { campaigns: "Campaigns", draw: "Automatic draw" },
     { bookings: "Bookings", payments: "Confirmations", members: "Members" },
-    { settings: "Settings", activity: "Activity" },
+    { settings: "Settings", activity: "Activity", sessions: "Active sessions" },
   ]
   const links = sections.find((g) => key in g)
   return (
@@ -54,6 +54,8 @@ export default function Admin({ createNew = false }: { createNew?: boolean }) {
         <Preferences />
       ) : key === "activity" ? (
         <Activity />
+      ) : key === "sessions" ? (
+        <ActiveSessions />
       ) : key === "results" ? (
         <Winners />
       ) : key === "reports" ? (
@@ -566,16 +568,15 @@ function ActiveSessions() {
         }),
     })
   return (
-    <section className="panel stack">
-      <div className="row justify-between">
-        <div>
-          <h2>Active sessions</h2>
+    <>
+      <h1>Active sessions</h1>
+      <section className="panel stack">
+        <div className="row justify-between">
           <p>Maximum 2 devices can stay signed in at one time.</p>
+          <span className={"session-count" + (full ? " full" : "")}>
+            {sessions.length} of 2 devices
+          </span>
         </div>
-        <span className={"session-count" + (full ? " full" : "")}>
-          {sessions.length} of 2 devices
-        </span>
-      </div>
       {sessions.length ? (
         <div className="session-list">
           {sessions.map((s) => (
@@ -638,7 +639,8 @@ function ActiveSessions() {
           </button>
         </div>
       )}
-    </section>
+      </section>
+    </>
   )
 }
 function Preferences() {
@@ -752,7 +754,6 @@ function Preferences() {
         <button disabled={busy}>Save settings</button>
       </form>
       {hasPaymentPhone && <PaymentContact />}
-      <ActiveSessions />
       <form
         className="panel stack"
         onSubmit={(e) => {

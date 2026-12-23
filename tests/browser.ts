@@ -118,10 +118,12 @@ export async function run(origin: string, pass: string) {
     await admin.locator("[name=owner]").fill("+919876543210")
     await click(admin, "Save settings")
     await admin.getByText("Changes saved.").waitFor()
+    await admin.getByRole("link", { name: "Active sessions" }).click()
+    await admin.waitForURL("**/admin/sessions")
     await admin.getByRole("heading", { name: "Active sessions" }).waitFor()
     await admin.getByText("1 of 2 devices").waitFor()
     await admin.getByText("This device").waitFor()
-    await shot(admin, "settings")
+    await shot(admin, "sessions")
     await visit(admin, "/admin/campaigns?new=1")
     await admin.locator("[name=name]").fill("Weekend pottery workshop")
     await admin

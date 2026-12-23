@@ -64,8 +64,20 @@ export async function api(req: NextRequest, action: string) {
     const user = await session(tx, admin, token)
     if (!login && action !== "view")
       requireThat(user, "Session expired. Please sign in again.", 401)
-    if (admin && user && action !== "admin-logout" && action !== "admin-login")
-      await tx`update lucky.admin_sessions set last_seen_at=now() where hash=${digest(token)} and last_seen_at<now()-interval '2 minutes'`
+    if (admin && user && action !== "admin-logout" && action !== "admin-login") {
+      const meta = readSessionMeta(req.headers)
+      await tx`
+        update lucky.admin_sessions
+        set
+          last_seen_at = now(),
+          ip = case when ip='' then ${meta.ip} else ip end,
+          location = case when location='' then ${meta.location} else location end,
+          os = case when os='' then ${meta.os} else os end,
+          device_type = case when device_type='' then ${meta.device_type} else device_type end,
+          browser = case when browser='' then ${meta.browser} else browser end
+        where hash=${digest(token)}
+          and (last_seen_at<now()-interval '2 minutes' or ip='' or os='')`
+    }
     if (action === "admin-save") {
       const form = await req.formData()
       const file = form.get("image")

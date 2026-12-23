@@ -1,7 +1,8 @@
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 import { connected, db, digest, key, local, mode, url } from "@/lib/server/db"
 import { read } from "@/lib/server/read"
+import { readSessionMeta } from "@/lib/server/sessions"
 import type { View } from "@/lib/model"
 import Portal from "@/components/Portal"
 const routes = [
@@ -19,6 +20,7 @@ const routes = [
   "admin/payments",
   "admin/settings",
   "admin/activity",
+  "admin/sessions",
   "admin/reports",
   "admin/draw",
   "admin/results",
@@ -70,6 +72,18 @@ export default async function Page({
           (isMemberRoute && !isMember) ||
           (path === "admin/login" && isAdmin) ||
           (!path && isMember)
+        if (isAdminRoute && isAdmin && adminToken) {
+          const meta = readSessionMeta(await headers())
+          await tx`
+            update lucky.admin_sessions
+            set
+              ip = case when ip='' then ${meta.ip} else ip end,
+              location = case when location='' then ${meta.location} else location end,
+              os = case when os='' then ${meta.os} else os end,
+              device_type = case when device_type='' then ${meta.device_type} else device_type end,
+              browser = case when browser='' then ${meta.browser} else browser end
+            where hash=${digest(adminToken)} and (ip='' or os='')`
+        }
         const data = willRedirect
           ? undefined
           : ((await read(
