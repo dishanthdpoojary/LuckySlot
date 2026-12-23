@@ -104,6 +104,7 @@ export async function run(origin: string, pass: string) {
     await admin.waitForURL("**/admin/dashboard")
     await visit(admin, "/admin/settings")
     assert.equal(await admin.getByLabel("Confirmation message").count(), 0)
+    await admin.waitForLoadState("networkidle")
     await admin.getByLabel("Booking message").fill("Please reserve my tokens.")
     assert.ok(
       !(await admin.locator("body").innerText()).includes(privateContact),
@@ -117,6 +118,10 @@ export async function run(origin: string, pass: string) {
     await admin.locator("[name=owner]").fill("+919876543210")
     await click(admin, "Save settings")
     await admin.getByText("Changes saved.").waitFor()
+    await admin.getByRole("heading", { name: "Active sessions" }).waitFor()
+    await admin.getByText("1 of 2 devices").waitFor()
+    await admin.getByText("This device").waitFor()
+    await shot(admin, "settings")
     await visit(admin, "/admin/campaigns?new=1")
     await admin.locator("[name=name]").fill("Weekend pottery workshop")
     await admin

@@ -18,6 +18,7 @@ import {
 import { read, report } from "./read"
 import { operate, save, settingsSchema } from "./operations"
 import { upload } from "./images"
+import { readSessionMeta } from "./sessions"
 export const cookieName = (admin: boolean) => (admin ? "ls_admin" : "ls_guest")
 const pass = z.string().min(14).max(128)
 export async function api(req: NextRequest, action: string) {
@@ -63,6 +64,8 @@ export async function api(req: NextRequest, action: string) {
     const user = await session(tx, admin, token)
     if (!login && action !== "view")
       requireThat(user, "Session expired. Please sign in again.", 401)
+    if (admin && user && action !== "admin-logout" && action !== "admin-login")
+      await tx`update lucky.admin_sessions set last_seen_at=now() where hash=${digest(token)} and last_seen_at<now()-interval '2 minutes'`
     if (action === "admin-save") {
       const form = await req.formData()
       const file = form.get("image")
@@ -85,6 +88,7 @@ export async function api(req: NextRequest, action: string) {
         admin,
         action === "own" ? user!.id : undefined,
         z.uuid().optional().parse(body.campaign),
+        admin ? digest(token) : undefined,
       )
       if (action === "admin-export") {
         await audit(tx, user!.id, "CSV exported", data.campaign?.id || "")
@@ -108,8 +112,21 @@ export async function api(req: NextRequest, action: string) {
       requireThat(account, "Administrator setup required.", 503)
       await verify(pass.parse(body.passcode), account.passhash)
       if (login) {
-        await tx`insert into lucky.admin_sessions(hash,admin_id,expires_at) values(${digest(fresh)},${account.id},now()+make_interval(secs=>${age}))`
-        await audit(tx, account.id, "Signed in", "")
+        const [activeCount] =
+          await tx`select count(*)::int as n from lucky.admin_sessions where admin_id=${account.id} and revoked_at is null and expires_at>now()`
+        requireThat(
+          activeCount.n < 2,
+          "Maximum 2 devices are already signed in. Log out another device from Settings first.",
+          409,
+        )
+        const meta = readSessionMeta(req.headers)
+        await tx`insert into lucky.admin_sessions(hash,admin_id,expires_at,ip,location,os,device_type,browser) values(${digest(fresh)},${account.id},now()+make_interval(secs=>${age}),${meta.ip},${meta.location},${meta.os},${meta.device_type},${meta.browser})`
+        await audit(
+          tx,
+          account.id,
+          "Signed in",
+          `${meta.os} · ${meta.device_type} · ${meta.ip}`,
+        )
       } else {
         requireThat(
           body.passcode !== body.next,
@@ -125,6 +142,30 @@ export async function api(req: NextRequest, action: string) {
           "Other sessions revoked",
         )
       }
+    } else if (action === "admin-revoke-session") {
+      if (body.others === true) {
+        const revoked =
+          await tx`update lucky.admin_sessions set revoked_at=now() where admin_id=${user!.id} and revoked_at is null and hash<>${digest(token)} returning id`
+        if (revoked.length)
+          await audit(
+            tx,
+            user!.id,
+            "Other sessions logged out",
+            revoked.length + (revoked.length === 1 ? " device" : " devices"),
+          )
+        return { current: false, count: revoked.length }
+      }
+      const sessionId = z.uuid().parse(body.id)
+      const [revoked] =
+        await tx`update lucky.admin_sessions set revoked_at=now() where id=${sessionId} and admin_id=${user!.id} and revoked_at is null returning (hash=${digest(token)}) as is_current, os, device_type, ip`
+      requireThat(revoked, "Session already logged out.", 404)
+      await audit(
+        tx,
+        user!.id,
+        "Session logged out",
+        `${revoked.os} · ${revoked.device_type} · ${revoked.ip}`,
+      )
+      return { current: Boolean(revoked.is_current) }
     } else if (action === "logout" || action === "admin-logout") {
       if (admin)
         await tx`update lucky.admin_sessions set revoked_at=now() where hash=${digest(token)}`
@@ -161,7 +202,14 @@ export async function api(req: NextRequest, action: string) {
         })
       : NextResponse.json(result)
   response.headers.set("Cache-Control", "private, no-store")
-  if (login || action.endsWith("logout"))
+  if (
+    login ||
+    action.endsWith("logout") ||
+    (action === "admin-revoke-session" &&
+      typeof result === "object" &&
+      "current" in result &&
+      result.current)
+  )
     response.cookies.set(cookie, fresh, {
       httpOnly: true,
       secure: !local && origin.startsWith("https:"),

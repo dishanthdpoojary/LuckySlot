@@ -47,6 +47,18 @@ export type Config = {
   booking_text: string
   version: number
 }
+export type AdminSession = {
+  id: string
+  ip: string
+  location: string
+  os: string
+  device_type: string
+  browser: string
+  created_at: string
+  last_seen_at: string
+  expires_at: string
+  current: boolean
+}
 export type View = {
   hasPaymentPhone?: boolean
   config: Config
@@ -57,6 +69,7 @@ export type View = {
   statuses: Status[]
   members: number
   logs: { at: string; action: string; detail: string; actor: string }[]
+  sessions: AdminSession[]
   serverTime: number
 }
 export type Mode = "MANUAL" | "FREE"

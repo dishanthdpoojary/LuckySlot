@@ -1,7 +1,12 @@
 import Link from "next/link"
 import { useState } from "react"
-import { Plus, Upload } from "lucide-react"
-import { labels, countryNames, type Campaign } from "@/lib/model"
+import { Monitor, Plus, Smartphone, Tablet, Upload } from "lucide-react"
+import {
+  labels,
+  countryNames,
+  type AdminSession,
+  type Campaign,
+} from "@/lib/model"
 import {
   Item,
   Stats,
@@ -530,6 +535,112 @@ function PaymentContact() {
     </section>
   )
 }
+function SessionIcon({ type }: { type: string }) {
+  if (type === "Mobile phone") return <Smartphone aria-hidden="true" />
+  if (type === "Tablet") return <Tablet aria-hidden="true" />
+  return <Monitor aria-hidden="true" />
+}
+function ActiveSessions() {
+  const {
+    data: { sessions },
+    busy,
+    send,
+    openDialog,
+    notice,
+  } = useApp()
+  const full = sessions.length >= 2
+  const revoke = (s: AdminSession) =>
+    openDialog({
+      title: s.current ? "Log out this device?" : "Log out device?",
+      description: [
+        (s.os || "Unknown OS") + " · " + (s.device_type || "Laptop / PC"),
+        s.ip || "Unknown IP",
+        s.location || "Unknown location",
+      ].join(" · "),
+      action: s.current ? "Log out" : "Log out device",
+      danger: true,
+      onConfirm: () =>
+        void send("admin-revoke-session", { id: s.id }, (result) => {
+          if (result.current) location.assign("/admin/login")
+          else notice("Device logged out.")
+        }),
+    })
+  return (
+    <section className="panel stack">
+      <div className="row justify-between">
+        <div>
+          <h2>Active sessions</h2>
+          <p>Maximum 2 devices can stay signed in at one time.</p>
+        </div>
+        <span className={"session-count" + (full ? " full" : "")}>
+          {sessions.length} of 2 devices
+        </span>
+      </div>
+      {sessions.length ? (
+        <div className="session-list">
+          {sessions.map((s) => (
+            <article className="session-row" key={s.id}>
+              <span className="session-icon">
+                <SessionIcon type={s.device_type} />
+              </span>
+              <div className="session-info">
+                <div className="row" style={{ gap: 8 }}>
+                  <strong>
+                    {s.os || "Unknown OS"} · {s.device_type || "Laptop / PC"}
+                  </strong>
+                  {s.browser && <span className="muted">{s.browser}</span>}
+                  {s.current && <span className="session-badge">This device</span>}
+                </div>
+                <p>
+                  IP: {s.ip || "Unknown"} · Location:{" "}
+                  {s.location || "Unknown location"}
+                </p>
+                <small>
+                  Signed in {date(s.created_at)} · Last active{" "}
+                  {date(s.last_seen_at)}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="danger session-btn"
+                disabled={busy}
+                onClick={() => revoke(s)}
+              >
+                Log out device
+              </button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p>No active sessions found.</p>
+      )}
+      {sessions.length > 1 && (
+        <div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() =>
+              openDialog({
+                title: "Log out other devices?",
+                description:
+                  "All other signed-in admin devices will be logged out immediately.",
+                action: "Log out others",
+                danger: true,
+                onConfirm: () =>
+                  void send("admin-revoke-session", { others: true }, () =>
+                    notice("Other devices logged out."),
+                  ),
+              })
+            }
+          >
+            Log out other devices
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
 function Preferences() {
   const {
     data: { config: s, hasPaymentPhone },
@@ -641,6 +752,7 @@ function Preferences() {
         <button disabled={busy}>Save settings</button>
       </form>
       {hasPaymentPhone && <PaymentContact />}
+      <ActiveSessions />
       <form
         className="panel stack"
         onSubmit={(e) => {

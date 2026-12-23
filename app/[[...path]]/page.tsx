@@ -76,6 +76,8 @@ export default async function Page({
               tx,
               isAdminRoute && isAdmin,
               path === "my-bookings" ? memberId : undefined,
+              undefined,
+              isAdminRoute && isAdmin ? digest(adminToken) : undefined,
             )) as unknown as View)
         return [isAdmin, isMember, data]
       })

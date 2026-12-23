@@ -31,10 +31,92 @@ test("Admin boundary and origin", async () => {
     "admin-export",
     "admin-settings",
     "admin-payment-contact",
+    "admin-revoke-session",
     "admin-password",
   ])
     await assert.rejects(request(action), { status: 401 })
   await assert.rejects(request("join", "https://example.org"), { status: 403 })
+})
+test("Admin sessions enforce max 2 devices and support remote logout", async () => {
+  const origin = process.env.APP_ORIGIN!
+  const pass = process.env.LUCKY_BOOTSTRAP!
+  const call = (
+    action: string,
+    body: object,
+    cookie = "",
+    ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0",
+  ) =>
+    api(
+      new NextRequest(origin + "/api/" + action, {
+        method: "POST",
+        headers: {
+          origin,
+          host: new URL(origin).host,
+          "x-luckyslot": "1",
+          "user-agent": ua,
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+      action,
+    )
+  const extractCookie = (res: Response) =>
+    (res.headers.get("set-cookie") || "").split(";")[0]
+  const res1 = await call(
+    "admin-login",
+    { passcode: pass },
+    "",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0",
+  )
+  const c1 = extractCookie(res1)
+  const res2 = await call(
+    "admin-login",
+    { passcode: pass },
+    "",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Chrome/126.0.0.0",
+  )
+  const c2 = extractCookie(res2)
+  await assert.rejects(
+    call(
+      "admin-login",
+      { passcode: pass },
+      "",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15",
+    ),
+    { status: 409 },
+  )
+  const view1 = (await (await call("admin-view", {}, c1)).json()) as {
+    sessions: {
+      id: string
+      os: string
+      device_type: string
+      ip: string
+      location: string
+      current: boolean
+    }[]
+  }
+  assert.equal(view1.sessions.length, 2)
+  assert.ok(!JSON.stringify(view1.sessions).includes("hash"))
+  const current = view1.sessions.find((s) => s.current)!
+  const other = view1.sessions.find((s) => !s.current)!
+  assert.equal(current.os, "Windows")
+  assert.equal(other.os, "Android")
+  assert.equal(other.device_type, "Mobile phone")
+  const revoked = (await (
+    await call("admin-revoke-session", { id: other.id }, c1)
+  ).json()) as { current: boolean }
+  assert.equal(revoked.current, false)
+  await assert.rejects(call("admin-view", {}, c2), { status: 401 })
+  const res3 = await call(
+    "admin-login",
+    { passcode: pass },
+    "",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15",
+  )
+  const c3 = extractCookie(res3)
+  await call("admin-revoke-session", { others: true }, c3)
+  await assert.rejects(call("admin-view", {}, c1), { status: 401 })
+  await call("admin-logout", {}, c3)
 })
 test("Atomic lifecycle, privacy, expiry, races and permanence", async () => {
   const [admin] = await sql`select id from lucky.admin_users`

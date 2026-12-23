@@ -33,6 +33,8 @@ export type Context = {
       reference: string
       id: string
       paymentPhone?: string
+      current?: boolean
+      count?: number
     }) => void,
   ) => Promise<void>
 }

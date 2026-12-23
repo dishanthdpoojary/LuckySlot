@@ -148,6 +148,7 @@ async function main() {
       exists(select 1 from lucky.admin_users) as initialized,
       (select owner from lucky.settings) as owner,
       exists(select 1 from pg_constraint where conrelid='lucky.campaigns'::regclass and conname='campaigns_mode_check' and pg_get_constraintdef(oid) like '%MANUAL%') as manual,
+      exists(select 1 from information_schema.columns where table_schema='lucky' and table_name='admin_sessions' and column_name='device_type') as session_meta,
       exists(select 1 from lucky.campaigns where state not in ('DRAFT','ARCHIVED') and mode<>${mode}) as other_active,
       (select count(*)::int from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('campaign_state','public_token_state')) as published`
     requireThat(
@@ -163,6 +164,10 @@ async function main() {
     requireThat(
       mode !== "MANUAL" || state.manual,
       "Apply supabase/migrations/004_manual.sql in Supabase SQL Editor first.",
+    )
+    requireThat(
+      state.session_meta,
+      "Apply supabase/migrations/005_admin_sessions.sql in Supabase SQL Editor first.",
     )
     requireThat(
       !state.other_active,

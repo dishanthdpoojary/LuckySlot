@@ -922,6 +922,70 @@ th:last-child {
 .actions button {
   padding: 6px 8px;
 }
+.session-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+  background: var(--ice);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.session-count.full {
+  border-color: var(--coral);
+  color: var(--ink);
+}
+.session-list {
+  display: flex;
+  flex-direction: column;
+}
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.session-row + .session-row {
+  border-top: 1px solid var(--line);
+}
+.session-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--ice);
+  color: var(--navy);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.session-info {
+  flex: 1 1 220px;
+  font-size: 14px;
+}
+.session-info p {
+  margin-top: 3px;
+  color: var(--muted);
+}
+.session-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  background: var(--ice);
+  border: 1px solid var(--sky);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.session-btn {
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .session-btn {
+    width: 100%;
+  }
+}
 @media (max-width: 1120px) {
   .wrap {
     width: calc(100% - 40px);

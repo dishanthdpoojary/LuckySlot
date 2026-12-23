@@ -32,7 +32,7 @@ async function main() {
   try {
     await sql.unsafe(readFileSync("supabase/migrations/001_core.sql", "utf8"))
     await sql.unsafe(readFileSync("tests/host-fixture.sql", "utf8"))
-    for (const file of ["002_supabase", "003_runtime", "004_manual"])
+    for (const file of ["002_supabase", "003_runtime", "004_manual", "005_admin_sessions"])
       await sql.unsafe(
         readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
       )
@@ -98,7 +98,7 @@ async function main() {
             "-p",
             String(webPort),
           ],
-      { env, stdio: "inherit" },
+      { env: task === "test" ? { ...env, LUCKY_BOOTSTRAP: pass } : env, stdio: "inherit" },
     )
     const done = new Promise<void>((resolve) =>
       child.once("exit", (code) => {

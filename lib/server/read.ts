@@ -1,11 +1,21 @@
 import { mode, paymentPhone, requireThat, type Tx } from "./db"
 import { expire, lock } from "./operations"
-import { csv, labels, type Campaign, type Config, type Entry, type Result, type Status } from "../model"
+import {
+  csv,
+  labels,
+  type AdminSession,
+  type Campaign,
+  type Config,
+  type Entry,
+  type Result,
+  type Status,
+} from "../model"
 export async function read(
   tx: Tx,
   admin: boolean,
   guest: string | undefined,
   selected?: string,
+  adminHash?: string,
 ) {
   const privateNumber = paymentPhone()
   const [base] = await tx`
@@ -101,12 +111,26 @@ export async function read(
                     ) l
                   ), '[]'::json)`
                 : tx`'[]'::json`
-            } as logs`
+            } as logs,
+            ${
+              admin
+                ? tx`coalesce((
+                    select json_agg(s order by s.current desc, s.last_seen_at desc) from (
+                      select id, ip, location, os, device_type, browser,
+                             created_at, last_seen_at, expires_at,
+                             ${adminHash ? tx`(hash=${adminHash})` : tx`false`} as current
+                      from lucky.admin_sessions
+                      where revoked_at is null and expires_at > now()
+                    ) s
+                  ), '[]'::json)`
+                : tx`'[]'::json`
+            } as sessions`
       )[0]
-    : { statuses: [], entries: [], logs: [] }
+    : { statuses: [], entries: [], logs: [], sessions: [] }
   const statuses = details.statuses as Status[]
   const entries = details.entries as Entry[]
   const logs = details.logs as { at: string; action: string; detail: string; actor: string }[]
+  const sessions = details.sessions as AdminSession[]
   const { owner, countries, limit_tokens, announcement, booking_text } = config
   return {
     hasPaymentPhone: admin ? Boolean(privateNumber) : undefined,
@@ -119,6 +143,7 @@ export async function read(
     entries,
     results: (base.results as Result[]) || [],
     logs,
+    sessions,
     members: admin ? new Set(entries.map((r) => r.phone)).size : 0,
     serverTime: Date.now(),
   }
