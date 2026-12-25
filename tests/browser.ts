@@ -24,6 +24,11 @@ export async function run(origin: string, pass: string) {
   }
   async function shot(p: Page, name: string) {
     await p.evaluate(() => document.fonts.ready)
+    assert.equal(await p.title(), "A2 Farms · Pick. Book. Win.")
+    assert.equal(await p.locator("header .brand").innerText(), "A2 Farms")
+    const logo = await p.locator("header .brand img").getAttribute("src")
+    assert.match(logo || "", /a2-monogram.*\.svg$/)
+    assert.equal(await p.locator('link[rel="icon"]').getAttribute("href"), logo)
     assert.doesNotMatch(
       await p.locator("body").innerText(),
       /\bdemo(?:nstration)?\b|simulated payments|no otp required/i,
@@ -271,7 +276,7 @@ export async function run(origin: string, pass: string) {
     await visit(admin, "/admin/reports")
     const download = admin.waitForEvent("download")
     await click(admin, "Export CSV")
-    assert.equal((await download).suggestedFilename(), "luckyslot.csv")
+    assert.equal((await download).suggestedFilename(), "a2-farms.csv")
     await visit(admin, "/admin/settings")
     await admin.locator("input[name=passcode]").fill(pass)
     await admin.locator("input[name=next]").fill(pass + "-rotated")

@@ -1,4 +1,4 @@
-# LuckySlot
+# A2 Farms
 
 **Pick. Book. Win.** A member reservation portal and separate organizer portal. Next.js App Router, React, TypeScript, Tailwind, Inter, Lucide, PostgreSQL, Supabase Storage and Supabase Realtime. No separate application server.
 
@@ -16,7 +16,7 @@ Use Node 22.14 or later in the 22.x line with npm. The app uses your configured 
 
 **MANUAL** uses organizer-reviewed Unpaid/Paid labels. **FREE** uses Pending/Confirmed. The site does not take payments, generate payment links or automatically verify transactions. The organizer is responsible for eligibility, campaign rules and hosting approval.
 
-## Using LuckySlot
+## Using A2 Farms
 
 1. In **Settings**, enter a WhatsApp number you control, including its international prefix. It is public for support. Choose allowed member countries, selection and pending limits, expiry and announcement. **Booking message** sets the text members see when they open WhatsApp from their receipt. A limit of one token enables single selection. The clock defaults to 30 minutes. Changes apply to new or reversed reservations. Existing deadlines remain in force.
 2. Under **Draws**, create an item. Choose a real image, enter 1–2000 tokens, then save a draft or publish. Only one campaign can be current. Archive the previous result first. You can remove an unused draft, replace the image, add numbers, or reduce the count if all removed numbers are free. Previous assignment records remain.
@@ -73,7 +73,7 @@ Run browser checks with the dev server stopped. Set `CHROMIUM_PATH` to an instal
 
 ### Hosted release checklist
 
-- Inspect `pg_publication_tables` for `supabase_realtime`. Only `public.public_token_state` and `public.campaign_state` should be published for LuckySlot. Check that an anonymous client can read their safe columns, cannot write, cannot access `lucky`, and cannot read the private bucket directly.
+- Inspect `pg_publication_tables` for `supabase_realtime`. Only `public.public_token_state` and `public.campaign_state` should be published for A2 Farms. Check that an anonymous client can read their safe columns, cannot write, cannot access `lucky`, and cannot read the private bucket directly.
 - Sign in as admin. Upload an image and save a draft. In a separate guest context, request the draft image URL and expect 404. Publish and verify it renders. Try invalid and oversized files. Check 1 and 2000 tokens, and reject 0, 2001 and non-integers.
 - Open two separate browsers with the same self-reported phone. Select overlapping tokens, submit concurrently and verify one complete reservation and one conflict. Confirm the second session cannot retrieve the first receipt. Inspect Realtime frames for absence of member data. Disable and restore the network, then verify stale selections disappear and polling recovers.
 - Pause and confirm server rejection. Release individual and bulk pending entries. Test a short expiry, extension, reversal with reason and stale approval after rebooking. Check expiry-off manual release. Review the receipt and encoded WhatsApp destination without sending a message to test numbers.

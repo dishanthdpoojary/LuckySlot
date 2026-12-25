@@ -21,8 +21,8 @@ import {
   MessageCircle,
   MoreHorizontal,
 } from "lucide-react"
-import monogram from "@/images/luckyslot-monogram.svg"
-import { chat, countryNames, type Setup, type View } from "@/lib/model"
+import monogram from "@/images/a2-monogram.svg"
+import { chat, countryNames, reportFilename, siteName, type Setup, type View } from "@/lib/model"
 import { App, Password, useApp, type Context, type Payload } from "./shared"
 import { Booking, Receipts, Winners } from "./Member"
 import Admin from "./Admin"
@@ -48,7 +48,7 @@ async function request(route: string, body: Payload = {}) {
   if (response.ok && route === "admin-export") {
     const a = document.createElement("a")
     a.href = URL.createObjectURL(await response.blob())
-    a.download = "luckyslot.csv"
+    a.download = reportFilename
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     return {}
@@ -82,7 +82,7 @@ function Brand({ admin, compact = false }: { admin: boolean; compact?: boolean }
         height={compact ? 28 : 34}
         alt=""
       />
-      LuckySlot
+      {siteName}
     </Link>
   )
 }
@@ -710,7 +710,7 @@ function Policy() {
           </p>
         </>
       )}
-      <Link href="/">Back to LuckySlot</Link>
+      <Link href="/">Back to {siteName}</Link>
     </article>
   )
 }

@@ -1,3 +1,6 @@
+export const siteName = "A2 Farms"
+export const reportFilename = "a2-farms.csv"
+
 export type Stage =
   "DRAFT" | "OPEN" | "PAUSED" | "CLOSED" | "DRAWN" | "ARCHIVED"
 export type Status =

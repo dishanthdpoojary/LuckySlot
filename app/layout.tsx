@@ -1,8 +1,10 @@
 import "@fontsource-variable/inter"
-import monogram from "@/images/luckyslot-monogram.svg"
+import monogram from "@/images/a2-monogram.svg"
+import { siteName } from "@/lib/model"
 import "./globals.css"
 export const metadata = {
-  title: "LuckySlot · Pick. Book. Win.",
+  title: siteName + " · Pick. Book. Win.",
+  applicationName: siteName,
   description: "Choose your numbers and follow the draw.",
   icons: {
     icon: { url: monogram.src, type: "image/svg+xml", sizes: "any" },

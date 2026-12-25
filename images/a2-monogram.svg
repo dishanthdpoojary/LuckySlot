@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">A2 Farms — A2 lettermark</title>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#094873"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5">
+    <path d="M10.5 46L21 18L31.5 46M14.8 35H27.2" stroke="#EFF6FD"/>
+    <path d="M37 23C38.5 19.5 41 18 45 18C50.2 18 53.5 21.4 53.5 26C53.5 30 50.8 33 46.5 36.5L37.5 45.5H54" stroke="#3DA9DD"/>
+  </g>
+</svg>

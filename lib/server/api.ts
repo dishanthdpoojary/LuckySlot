@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
+import { reportFilename } from "../model"
 import {
   audit,
   db,
@@ -209,7 +210,7 @@ export async function api(req: NextRequest, action: string) {
       ? new NextResponse(result, {
           headers: {
             "content-type": "text/csv; charset=utf-8",
-            "content-disposition": 'attachment; filename="luckyslot.csv"',
+            "content-disposition": `attachment; filename="${reportFilename}"`,
           },
         })
       : NextResponse.json(result)

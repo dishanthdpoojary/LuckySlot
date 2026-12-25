@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="title">
-  <title id="title">LuckySlot LS monogram</title>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#094873"/>
-  <path d="M15 19v26h12" stroke="#EFF6FD" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M48 19H39a7 7 0 0 0 0 14h4a6 6 0 0 1 0 12H35" stroke="#3DA9DD" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-</svg>
